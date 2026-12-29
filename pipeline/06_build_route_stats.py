@@ -226,12 +226,13 @@ def main():
 
     route_stats = route_stats.merge(route_meta, on='route_id', how='left')
 
-    # route_type string
+    # script 02 reads the GTFS csvs as text, so the codes arrive as '0', '3', '5'
     route_stats['route_type_str'] = (
-        route_stats['route_type']
-        .map(ROUTE_TYPE_MAP)
-        .fillna('bus')
+        pd.to_numeric(route_stats['route_type'], errors='coerce').map(ROUTE_TYPE_MAP)
     )
+    unmapped = route_stats.loc[route_stats['route_type_str'].isna(), ['route_id', 'route_type']]
+    if not unmapped.empty:
+        raise ValueError(f"No route type label for: {unmapped.to_dict('records')}")
 
     # is_rapid flag
     route_stats['is_rapid'] = route_stats['is_rapid'].fillna(False).astype(bool)

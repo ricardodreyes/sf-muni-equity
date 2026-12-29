@@ -1,5 +1,7 @@
 # SF Muni Equity Tracker
 
+**Muni's income gap is mostly three cable cars.** Routes through San Francisco's lowest-income neighborhoods average 2.3 minutes more delay than routes through its highest-income ones. Without Powell-Hyde, Powell-Mason and California Street, it's 0.2 minutes.
+
 Does Muni run late more often in San Francisco's poorer neighborhoods? I joined 3 months of observed arrival times for every Muni route to the median household income of the census tracts each route serves, then put the answer on a map. There's also a live tracker that shows where every bus is right now.
 
 Live at https://sf-muni-equity.vercel.app.
@@ -8,7 +10,7 @@ Live at https://sf-muni-equity.vercel.app.
 
 ## The question
 
-SFMTA designates 16 routes as equity routes. I wanted to know whether the routes through low-income neighborhoods actually run later than the rest, measured from every scheduled arrival rather than the agency's own summary. The short answer is yes on the averages, and most of that gap is 3 cable cars.
+SFMTA designates 16 routes as equity routes. I wanted to know whether the routes through low-income neighborhoods actually run later than the rest, measured from every scheduled arrival rather than the agency's own summary. The averages say yes. Take out 3 cable cars and most of the difference goes with them.
 
 ## The numbers
 
@@ -27,13 +29,13 @@ SFMTA designates 16 routes as equity routes. I wanted to know whether the routes
 
 ## What holds up and what doesn't
 
-The headline gap is real on the means. The lowest quartile runs about 2.6 times the delay of the highest, and the Pearson correlation between income and delay is negative and significant (r = -0.26, p = 0.03). An OLS model with stop count and a rapid-route flag as controls keeps income significant (p = 0.04): every $10,000 less in neighborhood income adds about 16 seconds of average delay per route.
+The raw gap is there on the means. The lowest quartile runs about 2.6 times the delay of the highest, and the Pearson correlation between income and delay is negative and significant (r = -0.26, p = 0.03). An OLS model with stop count and a rapid-route flag as controls keeps income significant (p = 0.04): every $10,000 less in neighborhood income adds about 16 seconds of average delay per route.
 
 It gets weaker once you look past the means though. Spearman rank correlation isn't significant (p = 0.59), and neither Mann-Whitney between the top and bottom quartile (p = 0.13) nor Kruskal-Wallis across all 4 (p = 0.34) reaches significance. The random forest doesn't generalize at all under cross-validation, so its feature importances (income at 74%) shouldn't be read as more than a hint.
 
 ![Every route plotted by neighborhood income and average delay; the 3 cable cars sit far above the rest](docs/income-vs-delay.png)
 
-The biggest reason is the cable cars. Powell-Hyde, Powell-Mason and California are the 3 most delayed routes in the data at 17, 13 and 12 minutes, and all 3 land in the lowest-income quartile because their tracts are downtown and Chinatown. Drop them and the lowest quartile averages 1.7 minutes against 1.4 for the highest. Still a gap, but a small one. The home page's worst-routes table already excludes cable cars for this reason; the quartile stats at the top of it don't, and that's the honest number to argue about.
+The biggest reason is the cable cars. Powell-Hyde, Powell-Mason and California are the 3 most delayed routes in the data at 17, 13 and 12 minutes, and all 3 land in the lowest-income quartile because their tracts are downtown and Chinatown. Drop them and the lowest quartile averages 1.7 minutes against 1.4 for the highest. The correlation goes too: r = 0.07, p = 0.60 on the other 65 routes. What's left is a 4-point difference in on-time share, 52.2% against 56.2%.
 
 ![Average delay by hour of day for the lowest and highest income quartiles](docs/by-hour.png)
 

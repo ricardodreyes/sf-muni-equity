@@ -10,7 +10,7 @@ export default function Methodology() {
           Research Question
         </h2>
         <p className="text-[15px] text-[var(--muted)] leading-relaxed">
-          Which SF Muni bus routes have the worst on-time performance, and is route-level delay
+          Which SF Muni routes have the worst on-time performance, and is route-level delay
           systematically correlated with the median household income of the neighborhoods those
           routes serve? If so, what is the magnitude, consistency, and policy significance of
           that relationship?
@@ -55,6 +55,7 @@ export default function Methodology() {
           <li><strong className="text-[var(--ink)]">Income profiling.</strong> Weighted average median income per route, weighted by stop count in each tract.</li>
           <li><strong className="text-[var(--ink)]">Correlation analysis.</strong> Pearson and Spearman rank correlations between delay and income.</li>
           <li><strong className="text-[var(--ink)]">Quartile comparison.</strong> Mann-Whitney U and Kruskal-Wallis tests across income quartiles.</li>
+          <li><strong className="text-[var(--ink)]">Cable car check.</strong> The quartile gap and Pearson correlation recomputed without the 3 cable cars, keeping every other route in its original quartile. The gap goes from 2.3 to 0.2 minutes, and r from -0.26 (p = 0.03) to 0.07 (p = 0.60).</li>
           <li><strong className="text-[var(--ink)]">ML models.</strong> OLS regression and Random Forest to quantify income's predictive power, controlling for route characteristics.</li>
         </ol>
       </section>
@@ -68,6 +69,8 @@ export default function Methodology() {
           <li>Census income is a 5-year estimate covering 2020 through 2024; neighborhood composition may have shifted.</li>
           <li>Three-month study period may not capture seasonal variation.</li>
           <li>Route-level income blends wealthy and low-income areas along the same route.</li>
+          <li>Even with all 68 routes in, Spearman (p = 0.59), Mann-Whitney (p = 0.13) and Kruskal-Wallis (p = 0.34) aren't significant. Only Pearson and OLS are.</li>
+          <li>The Random Forest doesn't generalize under cross-validation, so its feature importances aren't evidence of an income effect.</li>
           <li>Correlation does not imply causation. Income may proxy for traffic density, road conditions, or ridership volume.</li>
         </ul>
       </section>

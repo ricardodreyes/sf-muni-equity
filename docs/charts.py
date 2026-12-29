@@ -17,7 +17,7 @@ rows = json.loads((ROOT / "site/src/data/routes.json").read_text())
 SURFACE, INK, INK2, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
 BLUE, ORANGE, LIGHTBLUE = "#2a78d6", "#eb6834", "#86b6ef"
 plt.rcParams.update({
-    "font.family": ["Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans"],
+    "font.family": ["Helvetica Neue", "Helvetica", "Arial", "Inter", "DejaVu Sans"],
     "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
     "axes.edgecolor": AXIS, "axes.linewidth": 1, "axes.spines.top": False, "axes.spines.right": False,
     "grid.color": GRID, "grid.linewidth": 1, "axes.axisbelow": True,
@@ -44,7 +44,7 @@ ontime = [mean([r["pct_on_time"] for r in quart[k]]) for k in (1, 2, 3, 4)]
 
 fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4.8), gridspec_kw={"wspace": 0.35})
 fig.subplots_adjust(top=0.78, bottom=0.16, left=0.06, right=0.98)
-title(fig, "Routes serving the lowest-income tracts run later, and the cable cars are most of it",
+title(fig, "Muni's income gap is mostly three cable cars",
       "68 Muni routes in income quartiles of 17. Average delay per route, December 2025 to February 2026.")
 x = np.arange(4)
 w = 0.16
