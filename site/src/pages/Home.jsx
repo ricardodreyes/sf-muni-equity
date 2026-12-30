@@ -6,6 +6,7 @@ import RouteLookup from '../components/RouteLookup'
 import useInView from '../useInView'
 import CountUp from '../CountUp'
 import { routes, routesByShortId } from '../data/routes'
+import { gapAll, gapWithoutCableCars, withoutCableCars } from '../data/incomeGap'
 
 const LIVE_POLL_INTERVAL = 90_000
 
@@ -58,23 +59,13 @@ function useLiveVehicleCount() {
 
 export default function Home() {
   const stats = useMemo(() => {
-    const q1 = routes.filter(r => r.income_quartile === 1)
-    const q4 = routes.filter(r => r.income_quartile === 4)
-    const q1Delay = q1.reduce((s, r) => s + r.avg_delay_min, 0) / q1.length
-    const q4Delay = q4.reduce((s, r) => s + r.avg_delay_min, 0) / q4.length
-    const gap = ((q1Delay - q4Delay) / Math.abs(q4Delay) * 100).toFixed(0)
-    const q1OnTime = (q1.reduce((s, r) => s + r.pct_on_time, 0) / q1.length).toFixed(1)
-    const q4OnTime = (q4.reduce((s, r) => s + r.pct_on_time, 0) / q4.length).toFixed(1)
-    const equityRoutes = routes.filter(r => r.equity_route)
-    const eqDelay = (equityRoutes.reduce((s, r) => s + r.avg_delay_min, 0) / equityRoutes.length).toFixed(1)
     // Worst-performing routes by delay, restricted to bus + light rail so the
     // headline doesn't get dominated by the three (atypical, tourist) cable cars.
-    const worst = [...routes]
-      .filter(r => r.route_type !== 'cable_car')
+    const worst = [...withoutCableCars]
       .sort((a, b) => b.avg_delay_min - a.avg_delay_min)
       .slice(0, 5)
     const totalObs = routes.reduce((s, r) => s + r.total_observations, 0)
-    return { q1Delay: q1Delay.toFixed(1), q4Delay: q4Delay.toFixed(1), gap, q1OnTime, q4OnTime, eqDelay, worst, totalObs }
+    return { worst, totalObs }
   }, [])
 
   const [statsRef, statsInView] = useInView({ threshold: 0.3 })
@@ -97,12 +88,13 @@ export default function Home() {
           className="text-[clamp(2rem,5vw,3.25rem)] font-bold text-[var(--ink)] leading-[1.1] anim-in anim-delay-1"
           style={{ fontFamily: 'var(--font-serif)' }}
         >
-          In San Francisco, the bus routes serving the poorest neighborhoods are the most likely to run late.
+          Muni's income gap is mostly three cable cars.
         </h1>
         <p className="mt-6 text-[17px] text-[var(--muted)] leading-relaxed max-w-2xl anim-in anim-delay-2">
-          An analysis of {stats.totalObs.toLocaleString()} stop-level observations across {routes.length} Muni
-          routes reveals a persistent gap: transit riders in low-income neighborhoods wait
-          longer, more often, than those in wealthier parts of the city.
+          Across {stats.totalObs.toLocaleString()} stop observations on {routes.length} routes, the ones
+          serving San Francisco's lowest-income neighborhoods average {gapAll.delayGap.toFixed(1)} minutes
+          more delay than the ones serving its highest-income neighborhoods. Take out Powell-Hyde,
+          Powell-Mason and California Street, and that drops to {gapWithoutCableCars.delayGap.toFixed(1)} minutes.
         </p>
         <div className="mt-4 text-[12px] text-[var(--muted)] anim-in anim-delay-3">
           By Ricardo Reyes
@@ -129,28 +121,30 @@ export default function Home() {
       <section ref={statsRef} className="border-y border-[var(--border)] py-10 sm:py-14">
         <div className="max-w-5xl mx-auto px-5 grid sm:grid-cols-3 gap-8 sm:gap-4 text-center">
           <div>
-            <div className="text-[clamp(2.5rem,6vw,4rem)] font-bold text-[var(--accent)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
-              <CountUp end={parseFloat(stats.gap)} decimals={0} suffix="%" active={statsInView} />
-            </div>
-            <div className="mt-2 text-[13px] text-[var(--muted)] max-w-[200px] mx-auto">
-              more delay on routes serving the lowest-income quartile vs. the highest
-            </div>
-          </div>
-          <div>
             <div className="text-[clamp(2.5rem,6vw,4rem)] font-bold text-[var(--ink)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
-              <CountUp end={parseFloat(stats.q1OnTime)} decimals={1} suffix="%" active={statsInView} />
-            </div>
-            <div className="mt-2 text-[13px] text-[var(--muted)] max-w-[200px] mx-auto">
-              on-time rate for the poorest quartile of routes, vs. {stats.q4OnTime}% for the wealthiest
-            </div>
-          </div>
-          <div>
-            <div className="text-[clamp(2.5rem,6vw,4rem)] font-bold text-[var(--ink)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
-              <CountUp end={parseFloat(stats.eqDelay)} decimals={1} active={statsInView} />
+              <CountUp end={gapAll.delayGap} decimals={1} active={statsInView} />
               <span className="text-[0.5em] font-normal text-[var(--muted)]"> min</span>
             </div>
-            <div className="mt-2 text-[13px] text-[var(--muted)] max-w-[200px] mx-auto">
-              average delay on SFMTA-designated equity routes
+            <div className="mt-2 text-[13px] text-[var(--muted)] max-w-[220px] mx-auto">
+              extra average delay on the lowest-income quartile of routes vs. the highest
+            </div>
+          </div>
+          <div>
+            <div className="text-[clamp(2.5rem,6vw,4rem)] font-bold text-[var(--accent)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
+              <CountUp end={gapWithoutCableCars.delayGap} decimals={1} active={statsInView} />
+              <span className="text-[0.5em] font-normal text-[var(--muted)]"> min</span>
+            </div>
+            <div className="mt-2 text-[13px] text-[var(--muted)] max-w-[220px] mx-auto">
+              the same gap without the three cable cars
+            </div>
+          </div>
+          <div>
+            <div className="text-[clamp(2.5rem,6vw,4rem)] font-bold text-[var(--ink)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
+              <CountUp end={gapWithoutCableCars.onTimeGap} decimals={0} active={statsInView} />
+              <span className="text-[0.5em] font-normal text-[var(--muted)]"> pts</span>
+            </div>
+            <div className="mt-2 text-[13px] text-[var(--muted)] max-w-[220px] mx-auto">
+              on-time gap that's left without them: {gapWithoutCableCars.q1OnTime.toFixed(1)}% vs. {gapWithoutCableCars.q4OnTime.toFixed(1)}%
             </div>
           </div>
         </div>
@@ -195,28 +189,37 @@ export default function Home() {
           <div className="grid lg:grid-cols-2 gap-10 items-start">
             <div>
               <h2 className="text-[clamp(1.4rem,3vw,1.75rem)] font-bold text-[var(--ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
-                The pattern is clear
+                Three dots make the trend
               </h2>
               <p className="mt-3 text-[15px] text-[var(--muted)] leading-relaxed">
-                Each dot is a Muni route. The x-axis shows the weighted median household
-                income of the neighborhoods it serves. The y-axis shows average delay. The
-                correlation is negative and statistically significant: as income drops, delays rise.
+                Each dot is a Muni route, placed by the weighted median household income of the
+                neighborhoods it serves and its average delay. With every route in, delay falls as
+                income rises. The three cable cars run 12 to 17 minutes late and all sit in the
+                lowest-income quartile. Without them there's no trend left.
               </p>
               <div className="mt-8 space-y-5">
                 <div className="flex items-baseline gap-4">
-                  <span className="text-[28px] font-bold text-[var(--accent)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
-                    {stats.q1Delay}m
+                  <span className="text-[28px] font-bold text-[var(--ink)] leading-none tabular-nums" style={{ fontFamily: 'var(--font-serif)' }}>
+                    {gapAll.q1Delay.toFixed(1)}m
                   </span>
                   <span className="text-[13px] text-[var(--muted)]">
-                    avg. delay, lowest-income quartile ({stats.q1OnTime}% on-time)
+                    avg. delay, lowest-income quartile, all 17 routes
                   </span>
                 </div>
                 <div className="flex items-baseline gap-4">
-                  <span className="text-[28px] font-bold text-[var(--ink)] leading-none" style={{ fontFamily: 'var(--font-serif)' }}>
-                    {stats.q4Delay}m
+                  <span className="text-[28px] font-bold text-[var(--accent)] leading-none tabular-nums" style={{ fontFamily: 'var(--font-serif)' }}>
+                    {gapWithoutCableCars.q1Delay.toFixed(1)}m
                   </span>
                   <span className="text-[13px] text-[var(--muted)]">
-                    avg. delay, highest-income quartile ({stats.q4OnTime}% on-time)
+                    the same quartile without the cable cars
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-4">
+                  <span className="text-[28px] font-bold text-[var(--ink)] leading-none tabular-nums" style={{ fontFamily: 'var(--font-serif)' }}>
+                    {gapAll.q4Delay.toFixed(1)}m
+                  </span>
+                  <span className="text-[13px] text-[var(--muted)]">
+                    avg. delay, highest-income quartile
                   </span>
                 </div>
               </div>

@@ -15,8 +15,8 @@ export default function Navbar() {
     <nav className="border-b border-[var(--border)] bg-[var(--paper)] sticky top-0 z-50">
       <div className="max-w-6xl mx-auto px-5 flex items-center justify-between h-12">
         <NavLink to="/" className="no-underline flex items-center gap-2">
-          <span className="text-[13px] font-bold tracking-tight text-[var(--ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
-            SF Muni Equity Tracker
+          <span className="text-[13px] font-bold tracking-tight whitespace-nowrap text-[var(--ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+            SF Muni<span className="hidden sm:inline"> Equity Tracker</span>
           </span>
         </NavLink>
         <div className="flex items-center gap-0.5">
@@ -25,7 +25,7 @@ export default function Navbar() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `px-2.5 py-1 text-[12px] font-medium no-underline transition-colors flex items-center gap-1.5 ${
+                `px-1.5 sm:px-2.5 py-1 text-[12px] font-medium no-underline transition-colors flex items-center gap-1.5 ${
                   isActive
                     ? 'text-[var(--accent)]'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -38,7 +38,7 @@ export default function Navbar() {
           ))}
           <button
             onClick={toggle}
-            className="ml-2 p-1.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
+            className="sm:ml-2 p-1.5 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
             aria-label={dark ? 'Light mode' : 'Dark mode'}
           >
             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">

@@ -1,5 +1,7 @@
 import raw from './routes.json'
 
+// routes.json came from a pipeline run that labeled every route a bus. The bug is
+// fixed in pipeline/06; delete this map after the next full run.
 const TYPE_OVERRIDES = {
   'SF:PH': 'cable_car',
   'SF:PM': 'cable_car',
@@ -10,6 +12,7 @@ const TYPE_OVERRIDES = {
   'SF:M': 'light_rail',
   'SF:N': 'light_rail',
   'SF:T': 'light_rail',
+  'SF:F': 'light_rail',
 }
 
 export const routes = raw.map(r => ({

@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react'
 import { routes } from '../data/routes'
+import { linearFit, withoutCableCars } from '../data/incomeGap'
+
+const CABLE_CARS = [
+  { id: 'SF:PH', label: 'Powell-Hyde' },
+  { id: 'SF:PM', label: 'Powell-Mason' },
+  { id: 'SF:CA', label: 'California St' },
+].map(c => ({ ...c, route: routes.find(r => r.route_id === c.id) }))
 
 const MARGIN = { top: 20, right: 30, bottom: 50, left: 60 }
 const QUARTILE_COLORS = {
@@ -12,13 +19,13 @@ const QUARTILE_COLORS = {
 export default function ScatterPlot({ width = 600, height = 400 }) {
   const [hovered, setHovered] = useState(null)
 
-  const { xScale, yScale, xTicks, yTicks, correlation } = useMemo(() => {
+  const { xScale, yScale, xTicks, yTicks, fits } = useMemo(() => {
     const incomes = routes.map(r => r.weighted_median_income)
     const delays = routes.map(r => r.avg_delay_min)
 
     const xMin = Math.min(...incomes) * 0.9
     const xMax = Math.max(...incomes) * 1.05
-    const yMin = 0
+    const yMin = Math.min(0, ...delays) * 1.3
     const yMax = Math.max(...delays) * 1.15
 
     const innerW = width - MARGIN.left - MARGIN.right
@@ -27,32 +34,20 @@ export default function ScatterPlot({ width = 600, height = 400 }) {
     const xScale = (v) => MARGIN.left + ((v - xMin) / (xMax - xMin)) * innerW
     const yScale = (v) => MARGIN.top + innerH - ((v - yMin) / (yMax - yMin)) * innerH
 
-    const xTicks = [40000, 60000, 80000, 100000, 120000, 140000, 160000]
+    const xTicks = [40000, 60000, 80000, 100000, 120000, 140000, 160000, 180000, 200000, 220000]
       .filter(t => t >= xMin && t <= xMax)
-    const yTicks = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(t => t <= yMax)
+    const yTicks = [0, 4, 8, 12, 16].filter(t => t <= yMax)
 
-    // Pearson correlation
-    const n = incomes.length
-    const meanX = incomes.reduce((a, b) => a + b, 0) / n
-    const meanY = delays.reduce((a, b) => a + b, 0) / n
-    let num = 0, denX = 0, denY = 0
-    for (let i = 0; i < n; i++) {
-      const dx = incomes[i] - meanX
-      const dy = delays[i] - meanY
-      num += dx * dy
-      denX += dx * dx
-      denY += dy * dy
-    }
-    const r = num / Math.sqrt(denX * denY)
+    const fits = [
+      { key: 'all', label: 'all routes', dash: '6 4', stroke: 'var(--muted)', ...linearFit(routes) },
+      { key: 'nocc', label: 'without cable cars', dash: undefined, stroke: 'var(--accent)', ...linearFit(withoutCableCars) },
+    ].map(f => ({
+      ...f,
+      x1: xScale(xMin), y1: yScale(f.slope * xMin + f.intercept),
+      x2: xScale(xMax), y2: yScale(f.slope * xMax + f.intercept),
+    }))
 
-    // Regression line
-    const slope = num / denX
-    const intercept = meanY - slope * meanX
-
-    return {
-      xScale, yScale, xTicks, yTicks,
-      correlation: { r, slope, intercept, xMin, xMax },
-    }
+    return { xScale, yScale, xTicks, yTicks, fits }
   }, [width, height])
 
   return (
@@ -75,17 +70,27 @@ export default function ScatterPlot({ width = 600, height = 400 }) {
           />
         ))}
 
-        {/* Regression line */}
-        <line
-          x1={xScale(correlation.xMin)}
-          y1={yScale(correlation.slope * correlation.xMin + correlation.intercept)}
-          x2={xScale(correlation.xMax)}
-          y2={yScale(correlation.slope * correlation.xMax + correlation.intercept)}
-          stroke="var(--muted)"
-          strokeWidth={1.5}
-          strokeDasharray="6 4"
-          opacity={0.6}
-        />
+        {fits.map(f => (
+          <line
+            key={f.key}
+            x1={f.x1} y1={f.y1} x2={f.x2} y2={f.y2}
+            stroke={f.stroke}
+            strokeWidth={1.5}
+            strokeDasharray={f.dash}
+          />
+        ))}
+
+        {CABLE_CARS.map(({ id, label, route }) => (
+          <text
+            key={id}
+            x={xScale(route.weighted_median_income) + 9}
+            y={yScale(route.avg_delay_min) + 4}
+            fill="var(--ink)"
+            className="text-[11px]"
+          >
+            {label}
+          </text>
+        ))}
 
         {/* Data points */}
         {routes.map((route) => {
@@ -191,16 +196,6 @@ export default function ScatterPlot({ width = 600, height = 400 }) {
           Avg Delay (minutes)
         </text>
 
-        {/* Correlation label */}
-        <text
-          x={width - MARGIN.right - 5}
-          y={MARGIN.top + 14}
-          textAnchor="end"
-          fill="var(--muted)"
-          className="text-[10px] tabular-nums"
-        >
-          r = {correlation.r.toFixed(2)}
-        </text>
       </svg>
 
       {/* Tooltip */}
@@ -233,6 +228,17 @@ export default function ScatterPlot({ width = 600, height = 400 }) {
           </div>
         )
       })()}
+
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 mt-3 text-[12px] text-[var(--muted)]">
+        {fits.map(f => (
+          <span key={f.key} className="flex items-center gap-1.5 tabular-nums">
+            <svg width="22" height="4" aria-hidden="true">
+              <line x1="0" y1="2" x2="22" y2="2" stroke={f.stroke} strokeWidth="2" strokeDasharray={f.dash} />
+            </svg>
+            {f.label}, r = {f.r.toFixed(2)}
+          </span>
+        ))}
+      </div>
 
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mt-3 text-[10px] text-[var(--muted)]">
