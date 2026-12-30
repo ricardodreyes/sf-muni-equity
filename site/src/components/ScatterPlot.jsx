@@ -34,7 +34,7 @@ export default function ScatterPlot({ width = 600, height = 400 }) {
     const xScale = (v) => MARGIN.left + ((v - xMin) / (xMax - xMin)) * innerW
     const yScale = (v) => MARGIN.top + innerH - ((v - yMin) / (yMax - yMin)) * innerH
 
-    const xTicks = [40000, 60000, 80000, 100000, 120000, 140000, 160000]
+    const xTicks = [40000, 60000, 80000, 100000, 120000, 140000, 160000, 180000, 200000, 220000]
       .filter(t => t >= xMin && t <= xMax)
     const yTicks = [0, 4, 8, 12, 16].filter(t => t <= yMax)
 
