@@ -161,7 +161,7 @@ export default function Home() {
           </h2>
           <p className="mt-2 text-[14px] text-[var(--muted)] max-w-2xl">
             Toggle the choropleth between median household income and average delay. Purple is
-            higher; green is lower. Lines are major Muni routes colored by on-time performance.
+            lower income or longer delays; green is higher income or shorter delays. Lines are major Muni routes colored by on-time performance.
             Click a line or search any route on the left to inspect its profile.
           </p>
         </div>
