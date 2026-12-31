@@ -29,7 +29,10 @@ export default function Map({ onRouteClick, className = '' }) {
   const [blocked, setBlocked] = useState(null)
   const [warning, setWarning] = useState(null)
   const { dark } = useTheme()
-  const dataLoaded = useRef(false)
+  const darkRef = useRef(dark)
+  const layerModeRef = useRef('income')
+  const mapData = useRef(null)
+  const styleReady = useRef(false)
 
   // Check usage limit before creating map
   useEffect(() => {
@@ -55,8 +58,16 @@ export default function Map({ onRouteClick, className = '' }) {
 
     map.current.addControl(new mapboxgl.NavigationControl(), 'top-right')
 
-    map.current.on('load', async () => {
-      await addDataLayers()
+    addHandlers()
+    // Fires for the first style and again after every theme switch
+    map.current.on('style.load', () => {
+      styleReady.current = true
+      addDataLayers()
+    })
+
+    loadMapData().then(data => {
+      mapData.current = data
+      addDataLayers()
       setLoading(false)
     })
 
@@ -64,24 +75,21 @@ export default function Map({ onRouteClick, className = '' }) {
       if (map.current) {
         map.current.remove()
         map.current = null
-        dataLoaded.current = false
+        styleReady.current = false
       }
     }
   }, [])
 
   // Switch map style on theme change (without re-creating the map)
   useEffect(() => {
-    if (!map.current || blocked) return
-    const targetStyle = dark ? DARK_STYLE : LIGHT_STYLE
-    map.current.setStyle(targetStyle)
-    map.current.once('style.load', () => {
-      addDataLayers()
-    })
+    if (!map.current || darkRef.current === dark) return
+    darkRef.current = dark
+    styleReady.current = false
+    // A diffed style swap drops our layers without firing style.load
+    map.current.setStyle(dark ? DARK_STYLE : LIGHT_STYLE, { diff: false })
   }, [dark])
 
-  async function addDataLayers() {
-    if (!map.current) return
-
+  async function loadMapData() {
     const [tractsRes, rawRoutesRes] = await Promise.all([
       fetch('/data/tracts.geojson').then(r => r.json()),
       fetch('/data/route-shapes.geojson').then(r => r.json()),
@@ -109,16 +117,22 @@ export default function Map({ onRouteClick, className = '' }) {
       }),
     }
 
+    return { tracts: tractsRes, routes: routesRes }
+  }
+
+  // Needs both the style and the data; whichever arrives second draws the layers
+  function addDataLayers() {
+    if (!map.current || !styleReady.current || !mapData.current || map.current.getSource('tracts')) return
+
     // Census tracts choropleth
-    if (map.current.getSource('tracts')) map.current.removeLayer('tracts-fill'), map.current.removeLayer('tracts-outline'), map.current.removeSource('tracts')
-    map.current.addSource('tracts', { type: 'geojson', data: tractsRes })
+    map.current.addSource('tracts', { type: 'geojson', data: mapData.current.tracts })
 
     map.current.addLayer({
       id: 'tracts-fill',
       type: 'fill',
       source: 'tracts',
       paint: {
-        'fill-color': getIncomeColorExpr(),
+        'fill-color': getFillColorExpr(layerModeRef.current),
         'fill-opacity': 0.6,
       },
     })
@@ -128,15 +142,14 @@ export default function Map({ onRouteClick, className = '' }) {
       type: 'line',
       source: 'tracts',
       paint: {
-        'line-color': dark ? '#444' : '#666',
+        'line-color': darkRef.current ? '#444' : '#666',
         'line-width': 0.5,
         'line-opacity': 0.4,
       },
     })
 
     // Route shapes
-    if (map.current.getSource('routes')) map.current.removeLayer('routes-line'), map.current.removeSource('routes')
-    map.current.addSource('routes', { type: 'geojson', data: routesRes })
+    map.current.addSource('routes', { type: 'geojson', data: mapData.current.routes })
 
     map.current.addLayer({
       id: 'routes-line',
@@ -154,7 +167,9 @@ export default function Map({ onRouteClick, className = '' }) {
       },
       layout: { 'line-cap': 'round', 'line-join': 'round' },
     })
+  }
 
+  function addHandlers() {
     // Hover popup for tracts
     const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false })
     map.current.on('mousemove', 'tracts-fill', (e) => {
@@ -195,8 +210,10 @@ export default function Map({ onRouteClick, className = '' }) {
         onRouteClick(e.features[0].properties.route_id)
       }
     })
+  }
 
-    dataLoaded.current = true
+  function getFillColorExpr(mode) {
+    return mode === 'income' ? getIncomeColorExpr() : getDelayColorExpr()
   }
 
   function getIncomeColorExpr() {
@@ -227,13 +244,10 @@ export default function Map({ onRouteClick, className = '' }) {
 
   const toggleLayer = (mode) => {
     setLayerMode(mode)
-    if (!map.current?.isStyleLoaded() || !dataLoaded.current) return
+    layerModeRef.current = mode
+    if (!styleReady.current || !map.current?.getLayer('tracts-fill')) return
 
-    map.current.setPaintProperty(
-      'tracts-fill',
-      'fill-color',
-      mode === 'income' ? getIncomeColorExpr() : getDelayColorExpr()
-    )
+    map.current.setPaintProperty('tracts-fill', 'fill-color', getFillColorExpr(mode))
   }
 
   if (blocked) {
