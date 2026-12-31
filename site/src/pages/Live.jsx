@@ -115,6 +115,8 @@ export default function Live() {
   const [predLoading, setPredLoading] = useState(false)
   const [leaderboardSort, setLeaderboardSort] = useState('late') // 'late' | 'ontime'
   const timerRef = useRef(null)
+  const darkRef = useRef(dark)
+  const vehiclesRef = useRef([])
   const staticDataRef = useRef({ stops: null, routeShapes: null })
 
   const liveDelayByRoute = useMemo(() => computeLiveDelayByRoute(vehicles), [vehicles])
@@ -130,7 +132,8 @@ export default function Live() {
       const res = await fetch('/api/vehicles')
       if (!res.ok) throw new Error(`API returned ${res.status}`)
       const data = await res.json()
-      setVehicles(data.vehicles || [])
+      vehiclesRef.current = data.vehicles || []
+      setVehicles(vehiclesRef.current)
       setOutOfService(data.outOfService || 0)
       setLastUpdate(new Date())
       setError(null)
@@ -233,6 +236,26 @@ export default function Live() {
       },
     })
 
+    map.current.addLayer({
+      id: 'vehicle-labels',
+      type: 'symbol',
+      source: 'vehicles',
+      minzoom: 13,
+      layout: {
+        'text-field': ['get', 'routeName'],
+        'text-size': 10,
+        'text-offset': [0, 1.3],
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': isDark ? '#aaa' : '#666',
+        'text-halo-color': isDark ? '#111' : '#fff',
+        'text-halo-width': 1,
+      },
+    })
+  }
+
+  function addHandlers() {
     // Stop hover popup
     const stopPopup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '220px' })
     map.current.on('mouseenter', 'stop-circles', (e) => {
@@ -252,24 +275,6 @@ export default function Live() {
       fetchPredictions(p.stop_code)
       setSelectedVehicle(null)
       setSelectedStop({ stop_id: p.stop_id, stop_code: p.stop_code, stop_name: p.stop_name, lngLat: e.lngLat })
-    })
-
-    map.current.addLayer({
-      id: 'vehicle-labels',
-      type: 'symbol',
-      source: 'vehicles',
-      minzoom: 13,
-      layout: {
-        'text-field': ['get', 'routeName'],
-        'text-size': 10,
-        'text-offset': [0, 1.3],
-        'text-allow-overlap': false,
-      },
-      paint: {
-        'text-color': isDark ? '#aaa' : '#666',
-        'text-halo-color': isDark ? '#111' : '#fff',
-        'text-halo-width': 1,
-      },
     })
 
     // Hover popup
@@ -309,6 +314,14 @@ export default function Live() {
     })
     map.current.addControl(new mapboxgl.NavigationControl(), 'top-right')
 
+    addHandlers()
+    // Fires for the first style and again after every theme switch
+    map.current.on('style.load', () => {
+      addLayers(darkRef.current)
+      updateMapData(vehiclesRef.current)
+      applyLiveDelayToRoutes(computeLiveDelayByRoute(vehiclesRef.current))
+    })
+
     map.current.on('load', async () => {
       // Fetch static shape + stop data in parallel with first vehicles poll
       const [shapesRes, stopsRes, initial] = await Promise.all([
@@ -318,7 +331,8 @@ export default function Live() {
       ])
       staticDataRef.current.routeShapes = shapesRes
       staticDataRef.current.stops = stopsRes
-      addLayers(dark)
+      if (stopsRes) map.current?.getSource('stops')?.setData(stopsRes)
+      if (shapesRes) map.current?.getSource('route-lines')?.setData(shapesRes)
       updateMapData(initial)
       applyLiveDelayToRoutes(computeLiveDelayByRoute(initial))
     })
@@ -328,12 +342,10 @@ export default function Live() {
 
   // Theme switch
   useEffect(() => {
-    if (!map.current) return
-    map.current.setStyle(dark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/light-v11')
-    map.current.once('style.load', () => {
-      addLayers(dark)
-      updateMapData(vehicles)
-    })
+    if (!map.current || darkRef.current === dark) return
+    darkRef.current = dark
+    // A diffed style swap drops our layers without firing style.load
+    map.current.setStyle(dark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/light-v11', { diff: false })
   }, [dark])
 
   // Polling – pause when the tab is hidden to spare the 511.org quota
